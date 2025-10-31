@@ -1,0 +1,3423 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calendario Interactivo</title>
+    
+    <!-- Librerías para generación de PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    
+    <style>
+        :root {
+            --primary-color: #4285F4;
+            --secondary-color: #5F6368;
+            --success-color: #34A853;
+            --danger-color: #EA4335;
+            --warning-color: #FBBC05;
+            --info-color: #673AB7;
+            --light-color: #f8f9fa;
+            --dark-color: #202124;
+            --calendar-bg: #ffffff;
+            --text-color: #202124;
+            --border-color: #dadce0;
+            --hover-color: #f1f3f4;
+            --agenda-bg: #ffffff;
+            --day-bg: #ffffff;
+            --weekday-bg: #f5f7fa;
+            --event-preview-bg: #ffffff;
+            --failure-bg: #fff8f8;
+            --failure-border: #ffdddd;
+        }
+        
+        body {
+            font-family: 'Google Sans', Roboto, Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            margin: 0;
+            padding: 15px;
+            background-color: #f5f7fa;
+            color: var(--text-color);
+            overflow-x: hidden;
+            transition: background-color 0.3s ease;
+            line-height: 1.6;
+        }
+        
+        .calendar-container {
+            width: 100%;
+            max-width: 1000px;
+            min-width: 200px;
+            background-color: var(--calendar-bg);
+            box-shadow: 0 1px 2px 0 rgba(60,64,67,0.3), 0 2px 6px 2px rgba(60,64,67,0.15);
+            border-radius: 8px;
+            overflow: hidden;
+            transform-origin: top center;
+            transition: all 0.3s ease;
+        }
+        
+        .calendar-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 16px;
+            background-color: var(--primary-color);
+            color: white;
+            position: relative;
+            transition: background-color 0.3s ease;
+        }
+        
+        .month-navigation {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .month-navigation button {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.4rem;
+            cursor: pointer;
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            transition: background-color 0.2s;
+        }
+        
+        .month-navigation button:hover {
+            background-color: rgba(255, 255, 255, 0.2);
+        }
+        
+        .month-navigation button:focus {
+            outline: 2px solid white;
+            outline-offset: 2px;
+        }
+        
+        .calendar-header h2 {
+            margin: 0;
+            font-size: 1.4rem;
+            font-weight: 500;
+            min-width: 180px;
+            text-align: center;
+            transition: color 0.3s ease;
+        }
+        
+        .view-controls {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .view-btn {
+            padding: 6px 12px;
+            border: none;
+            border-radius: 6px;
+            background-color: rgba(255, 255, 255, 0.2);
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+        }
+        
+        .view-btn.active {
+            background-color: white;
+            color: var(--primary-color);
+            font-weight: 500;
+            transform: scale(1.05);
+        }
+        
+        .view-btn:hover, .view-btn:focus {
+            background-color: rgba(255, 255, 255, 0.3);
+            transform: scale(1.05);
+            outline: none;
+        }
+        
+        .settings-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-left: 15px;
+        }
+        
+        .theme-selector {
+            display: flex;
+            gap: 6px;
+        }
+        
+        .theme-color {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid white;
+            transition: all 0.2s;
+        }
+        
+        .theme-color:hover, .theme-color:focus {
+            transform: scale(1.1);
+            outline: none;
+        }
+        
+        .theme-color.selected {
+            transform: scale(1.15);
+            box-shadow: 0 0 3px rgba(0,0,0,0.3);
+        }
+        
+        .dark-mode-toggle {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 1.2rem;
+            color: white;
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            transition: all 0.3s ease;
+        }
+        
+        .dark-mode-toggle:hover, .dark-mode-toggle:focus {
+            background-color: rgba(255, 255, 255, 0.1);
+            transform: rotate(15deg);
+            outline: none;
+        }
+        
+        .calendar-tools {
+            display: flex;
+            padding: 8px 16px;
+            background-color: var(--light-color);
+            border-bottom: 1px solid var(--border-color);
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        
+        .search-box {
+            flex-grow: 1;
+            min-width: 150px;
+            padding: 8px 16px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            outline: none;
+            transition: all 0.3s;
+            font-size: 0.95rem;
+            background-color: var(--calendar-bg);
+            color: var(--text-color);
+        }
+        
+        .search-box:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 2px rgba(66, 133, 244, 0.25);
+            outline: none;
+        }
+        
+        .size-controls {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            margin-left: auto;
+        }
+        
+        .size-controls button {
+            width: 28px;
+            height: 28px;
+            border: none;
+            border-radius: 4px;
+            background-color: var(--primary-color);
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .size-controls button:hover, .size-controls button:focus {
+            opacity: 0.9;
+            outline: none;
+        }
+        
+        .size-controls input[type="range"] {
+            width: 100px;
+            cursor: pointer;
+        }
+        
+        .calendar-body {
+            padding: 12px;
+            transition: background-color 0.3s ease;
+        }
+        
+        .day-names, .days {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 4px;
+        }
+        
+        .day-names div {
+            text-align: center;
+            padding: 8px 0;
+            font-weight: 500;
+            color: var(--secondary-color);
+            font-size: 0.85rem;
+            transition: color 0.3s ease;
+            background-color: var(--weekday-bg);
+            border-radius: 4px;
+        }
+        
+        .days div {
+            text-align: center;
+            padding: 15px 0;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+            border-radius: 8px;
+            font-size: 1.5rem;
+            font-weight: 500;
+            aspect-ratio: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background-color: var(--day-bg);
+            border: 1px solid var(--border-color);
+            transition: all 0.3s ease;
+            color: var(--text-color);
+        }
+        
+        .days div:hover {
+            background-color: var(--hover-color);
+        }
+        
+        .days div:focus {
+            outline: 2px solid var(--primary-color);
+            outline-offset: -2px;
+        }
+        
+        .days div.current-day {
+            background-color: var(--primary-color);
+            color: white;
+            font-weight: 600;
+            border-color: var(--primary-color);
+        }
+        
+        .days div.has-event:after {
+            content: '';
+            position: absolute;
+            bottom: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            transition: all 0.3s ease;
+            border: 2px solid white;
+            box-shadow: 0 0 2px rgba(0,0,0,0.2);
+        }
+        
+        .days div.event-type-1:after { 
+            background-color: var(--primary-color); 
+            border-color: var(--calendar-bg);
+        }
+        .days div.event-type-2:after { 
+            background-color: var(--success-color); 
+            border-color: var(--calendar-bg);
+        }
+        .days div.event-type-3:after { 
+            background-color: var(--warning-color); 
+            border-color: var(--calendar-bg);
+        }
+        .days div.event-type-4:after { 
+            background-color: var(--danger-color); 
+            border-color: var(--calendar-bg);
+        }
+        .days div.event-type-5:after { 
+            background-color: var(--info-color); 
+            border-color: var(--calendar-bg);
+        }
+        
+        .event-counter {
+            position: absolute;
+            bottom: 25px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: var(--primary-color);
+            color: white;
+            border-radius: 50%;
+            width: 18px;
+            height: 18px;
+            font-size: 0.7rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .week-view {
+            display: none;
+            padding: 12px;
+        }
+        
+        .week-header {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 4px;
+            margin-bottom: 8px;
+        }
+        
+        .week-day-header {
+            text-align: center;
+            padding: 8px;
+            font-weight: 500;
+            background-color: var(--weekday-bg);
+            border-radius: 4px;
+            color: var(--secondary-color);
+        }
+        
+        .week-day-header.current-day {
+            background-color: var(--primary-color);
+            color: white;
+        }
+        
+        .week-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 4px;
+            min-height: 300px;
+        }
+        
+        .week-day {
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 4px;
+            min-height: 100px;
+            background-color: var(--day-bg);
+        }
+        
+        .week-day-number {
+            text-align: center;
+            font-weight: bold;
+            margin-bottom: 4px;
+            padding: 4px;
+            border-radius: 4px;
+            font-size: 1.2rem;
+        }
+        
+        .week-day.current-day .week-day-number {
+            background-color: var(--primary-color);
+            color: white;
+        }
+        
+        .week-event {
+            font-size: 0.8rem;
+            padding: 4px;
+            margin-bottom: 4px;
+            border-radius: 4px;
+            cursor: move;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            border-left: 3px solid var(--primary-color);
+            background-color: rgba(66, 133, 244, 0.1);
+        }
+        
+        .week-event.type-1 { border-left-color: var(--primary-color); background-color: rgba(66, 133, 244, 0.1); }
+        .week-event.type-2 { border-left-color: var(--success-color); background-color: rgba(52, 168, 83, 0.1); }
+        .week-event.type-3 { border-left-color: var(--warning-color); background-color: rgba(251, 188, 5, 0.1); }
+        .week-event.type-4 { border-left-color: var(--danger-color); background-color: rgba(234, 67, 53, 0.1); }
+        .week-event.type-5 { border-left-color: var(--info-color); background-color: rgba(103, 58, 183, 0.1); }
+        
+        .week-event:hover {
+            opacity: 0.9;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        
+        .event-preview {
+            position: absolute;
+            z-index: 100;
+            width: 220px;
+            padding: 12px;
+            background-color: var(--event-preview-bg);
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+            border: 1px solid var(--border-color);
+        }
+        
+        .event-preview-title {
+            font-weight: 500;
+            margin-bottom: 4px;
+            font-size: 0.95rem;
+        }
+        
+        .event-preview-date {
+            font-size: 0.8rem;
+            color: var(--secondary-color);
+            margin-bottom: 4px;
+        }
+        
+        .event-preview-description {
+            font-size: 0.85rem;
+            line-height: 1.4;
+        }
+        
+        .dragging {
+            opacity: 0.5;
+        }
+        
+        .drop-target {
+            background-color: rgba(66, 133, 244, 0.2) !important;
+            border: 2px dashed var(--primary-color) !important;
+        }
+        
+        .event-display {
+            padding: 12px 16px;
+            border-top: 1px solid var(--border-color);
+            min-height: 50px;
+            transition: all 0.3s;
+            max-height: 350px;
+            overflow-y: auto;
+            background-color: var(--calendar-bg);
+        }
+        
+        .agenda-view {
+            display: none;
+            padding: 16px;
+            background-color: var(--agenda-bg);
+            transition: all 0.3s ease;
+            max-height: 350px;
+            overflow-y: auto;
+        }
+        
+        .failures-view {
+            display: none;
+            padding: 16px;
+            background-color: var(--calendar-bg);
+            transition: all 0.3s ease;
+            max-height: 600px;
+            overflow-y: auto;
+        }
+        
+        .failures-container {
+            background-color: var(--failure-bg);
+            border: 1px solid var(--failure-border);
+            border-radius: 4px;
+            margin-bottom: 16px;
+            padding: 16px;
+        }
+        
+        .failures-tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 16px;
+            overflow-x: auto;
+        }
+        
+        .failure-tab {
+            padding: 12px 20px;
+            cursor: pointer;
+            border: 1px solid transparent;
+            border-bottom: none;
+            border-radius: 4px 4px 0 0;
+            margin-right: 4px;
+            background-color: var(--light-color);
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+        
+        .failure-tab.active {
+            background-color: var(--primary-color);
+            color: white;
+            border-color: var(--border-color);
+        }
+        
+        .failure-tab:hover:not(.active) {
+            background-color: #e8f0fe;
+        }
+        
+        .failure-content {
+            padding: 16px;
+            display: none;
+        }
+        
+        .failure-content.active {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 16px;
+        }
+        
+        th, td {
+            padding: 12px;
+            border: 1px solid var(--border-color);
+            text-align: left;
+        }
+        
+        th {
+            background-color: var(--light-color);
+            width: 30%;
+        }
+        
+        .section {
+            margin-bottom: 16px;
+        }
+        
+        .section h3 {
+            margin-top: 0;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 4px;
+        }
+        
+        .event-input {
+            display: none;
+            padding: 12px 16px;
+            border-top: 1px solid var(--border-color);
+            animation: fadeIn 0.3s ease;
+            background-color: var(--calendar-bg);
+        }
+        
+        .event-input input, .event-input select, .event-input textarea {
+            width: 100%;
+            padding: 10px 12px;
+            margin-bottom: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            transition: all 0.3s;
+            font-size: 0.95rem;
+            background-color: var(--calendar-bg);
+            color: var(--text-color);
+        }
+        
+        .event-input input:focus, .event-input select:focus, .event-input textarea:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 2px rgba(66, 133, 244, 0.25);
+            outline: none;
+        }
+        
+        .event-input textarea {
+            min-height: 80px;
+            resize: vertical;
+        }
+        
+        .event-input button {
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-right: 8px;
+            font-weight: 500;
+            transition: all 0.2s;
+            font-size: 0.9rem;
+            border: none;
+        }
+        
+        .save-btn {
+            background-color: var(--success-color);
+            color: white;
+        }
+        
+        .save-btn:hover, .save-btn:focus {
+            background-color: #2d9248;
+            outline: none;
+        }
+        
+        .cancel-btn {
+            background-color: var(--danger-color);
+            color: white;
+        }
+        
+        .cancel-btn:hover, .cancel-btn:focus {
+            background-color: #d33426;
+            outline: none;
+        }
+        
+        .event-actions {
+            margin-top: 12px;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        
+        .event-actions button {
+            padding: 6px 12px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.2s;
+            font-size: 0.85rem;
+        }
+        
+        .delete-btn {
+            background-color: var(--danger-color);
+            color: white;
+        }
+        
+        .delete-btn:hover, .delete-btn:focus {
+            background-color: #d33426;
+            outline: none;
+        }
+        
+        .edit-btn {
+            background-color: var(--warning-color);
+            color: rgba(0,0,0,0.8);
+        }
+        
+        .edit-btn:hover, .edit-btn:focus {
+            background-color: #e9b000;
+            outline: none;
+        }
+
+        .message-btn {
+            background-color: var(--info-color);
+            color: white;
+        }
+        
+        .message-btn:hover, .message-btn:focus {
+            background-color: #5d33b0;
+            outline: none;
+        }
+        
+        .pdf-btn {
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        .pdf-btn:hover, .pdf-btn:focus {
+            background-color: var(--secondary-color);
+            outline: none;
+        }
+        
+        .event-item {
+            padding: 12px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            background-color: var(--light-color);
+            border-left: 4px solid var(--primary-color);
+            transition: all 0.3s ease;
+        }
+        
+        .event-item:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+        
+        .event-item.type-1 { border-left-color: var(--primary-color); }
+        .event-item.type-2 { border-left-color: var(--success-color); }
+        .event-item.type-3 { border-left-color: var(--warning-color); }
+        .event-item.type-4 { border-left-color: var(--danger-color); }
+        .event-item.type-5 { border-left-color: var(--info-color); }
+        
+        .event-title {
+            font-weight: 500;
+            margin-bottom: 4px;
+            font-size: 1.05rem;
+            color: var(--text-color);
+        }
+        
+        .event-date {
+            font-size: 0.8rem;
+            color: var(--secondary-color);
+            margin-bottom: 4px;
+        }
+
+        .event-phone {
+            font-size: 0.85rem;
+            margin-bottom: 4px;
+            color: var(--dark-color);
+        }
+        
+        .event-description {
+            font-size: 0.9rem;
+            line-height: 1.5;
+            color: var(--text-color);
+        }
+        
+        .event-category {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            color: white;
+            margin-right: 5px;
+            margin-top: 5px;
+        }
+        
+        .category-1 { background-color: var(--primary-color); }
+        .category-2 { background-color: var(--success-color); }
+        .category-3 { background-color: var(--warning-color); }
+        .category-4 { background-color: var(--danger-color); }
+        .category-5 { background-color: var(--info-color); }
+        
+        .multi-day-controls {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 8px;
+            align-items: center;
+        }
+        
+        .multi-day-checkbox {
+            display: flex;
+            align-items: center;
+            font-size: 0.9rem;
+            color: var(--text-color);
+        }
+        
+        .multi-day-checkbox input {
+            width: auto;
+            margin-right: 6px;
+        }
+        
+        .image-drop-area {
+            border: 2px dashed var(--border-color);
+            border-radius: 4px;
+            padding: 20px;
+            text-align: center;
+            margin-bottom: 16px;
+            background-color: var(--light-color);
+            transition: all 0.3s;
+        }
+        
+        .image-drop-area.highlight {
+            border-color: var(--primary-color);
+            background-color: rgba(66, 133, 244, 0.1);
+        }
+        
+        .image-preview-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 16px;
+        }
+        
+        .image-preview {
+            position: relative;
+            width: 100px;
+            height: 100px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        
+        .image-preview img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        .remove-image {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            background-color: var(--danger-color);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            font-size: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        
+        .status-pending {
+            background-color: var(--warning-color);
+            color: rgba(0,0,0,0.8);
+        }
+        
+        .status-resolved {
+            background-color: var(--success-color);
+            color: white;
+        }
+        
+        .status-critical {
+            background-color: var(--danger-color);
+            color: white;
+        }
+        
+        .status-in-progress {
+            background-color: var(--primary-color);
+            color: white;
+        }
+        
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 12px 16px;
+            background-color: var(--success-color);
+            color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+            z-index: 1000;
+            display: none;
+            max-width: 300px;
+            font-size: 0.9rem;
+        }
+        
+        .notification.error {
+            background-color: var(--danger-color);
+        }
+        
+        .notification.info {
+            background-color: var(--primary-color);
+        }
+        
+        .scheduled-info {
+            font-size: 0.8rem;
+            color: var(--secondary-color);
+            margin-top: 4px;
+            line-height: 1.4;
+        }
+        
+        .weekly-notes {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: var(--light-color);
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .weekly-notes h3 {
+            margin-top: 0;
+            color: var(--text-color);
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .notes-container {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 15px;
+        }
+
+        .note-item {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding: 12px;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .note-item.category-1 { 
+            background-color: rgba(66, 133, 244, 0.1);
+            border-left: 4px solid var(--primary-color);
+        }
+        .note-item.category-2 { 
+            background-color: rgba(52, 168, 83, 0.1);
+            border-left: 4px solid var(--success-color);
+        }
+        .note-item.category-3 { 
+            background-color: rgba(251, 188, 5, 0.1);
+            border-left: 4px solid var(--warning-color);
+        }
+        .note-item.category-4 { 
+            background-color: rgba(234, 67, 53, 0.1);
+            border-left: 4px solid var(--danger-color);
+        }
+        .note-item.category-5 { 
+            background-color: rgba(103, 58, 183, 0.1);
+            border-left: 4px solid var(--info-color);
+        }
+
+        .note-content {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            min-height: 80px;
+            resize: vertical;
+            font-family: inherit;
+            background-color: var(--calendar-bg);
+            color: var(--text-color);
+            transition: all 0.2s ease;
+        }
+
+        .note-content:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 2px rgba(66, 133, 244, 0.2);
+            outline: none;
+        }
+
+        .note-actions {
+            display: flex;
+            gap: 8px;
+            justify-content: flex-end;
+        }
+
+        .note-actions button, .note-actions select {
+            padding: 6px 12px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+
+        .note-category-select {
+            background-color: var(--calendar-bg);
+            color: var(--text-color);
+            border: 1px solid var(--border-color) !important;
+            margin-right: auto;
+        }
+
+        .note-actions button:hover {
+            transform: translateY(-1px);
+        }
+
+        .save-note {
+            background-color: var(--success-color);
+            color: white;
+        }
+
+        .delete-note {
+            background-color: var(--danger-color);
+            color: white;
+        }
+
+        .add-note-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 16px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            font-weight: 500;
+            transition: all 0.2s ease;
+            width: 100%;
+            justify-content: center;
+        }
+
+        .add-note-btn:hover {
+            background-color: var(--primary-color);
+            opacity: 0.9;
+            transform: translateY(-1px);
+        }
+
+        .add-note-btn span {
+            font-size: 1.2rem;
+        }
+        
+        .add-another-btn {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 500;
+            border: none;
+            margin-top: 10px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .add-another-btn:hover {
+            filter: brightness(1.1);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        }
+
+        .add-another-btn.type-1 { background-color: var(--primary-color); }
+        .add-another-btn.type-2 { background-color: var(--success-color); }
+        .add-another-btn.type-3 { background-color: var(--warning-color); color: #333; }
+        .add-another-btn.type-4 { background-color: var(--danger-color); }
+        .add-another-btn.type-5 { background-color: var(--info-color); }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.9);
+        }
+        
+        .modal-content {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100%;
+        }
+        
+        .modal-image {
+            max-width: 90%;
+            max-height: 90%;
+        }
+        
+        .close {
+            position: absolute;
+            top: 15px;
+            right: 35px;
+            color: white;
+            font-size: 40px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        
+        /* Estilos para los cuadros de texto grandes en fallas */
+        .failure-textarea {
+            width: 100%;
+            min-height: 120px;
+            padding: 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            font-family: 'Google Sans', Roboto, Arial, sans-serif;
+            font-size: 0.95rem;
+            line-height: 1.5;
+            resize: vertical;
+            background-color: var(--calendar-bg);
+            color: var(--text-color);
+            transition: all 0.3s ease;
+            margin-bottom: 8px;
+        }
+
+        .failure-textarea:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 2px rgba(66, 133, 244, 0.25);
+            outline: none;
+        }
+
+        /* Estilo específico para descripción del problema (más grande) */
+        .failure-description {
+            min-height: 150px;
+        }
+
+        /* Estilo para diagnóstico y solución */
+        .failure-diagnosis,
+        .failure-solution {
+            min-height: 130px;
+        }
+
+        /* Estilo para acciones preventivas */
+        .failure-preventive {
+            min-height: 120px;
+        }
+
+        /* Ajustes para modo oscuro */
+        .dark-mode .failure-textarea {
+            background-color: #2d2f33;
+            border-color: #5f6368;
+            color: #e8eaed;
+        }
+
+        .dark-mode .failure-textarea:focus {
+            border-color: var(--primary-color);
+            background-color: #3c4043;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-16px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        
+        .slide-in {
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes viewSwitch {
+            from { opacity: 0.5; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .view-transition {
+            animation: viewSwitch 0.3s ease;
+        }
+        
+        .dark-mode {
+            --calendar-bg: #2d2f33;
+            --light-color: #3c4043;
+            --agenda-bg: #2d2f33;
+            --day-bg: #2d2f33;
+            --weekday-bg: #3c4043;
+            --text-color: #e8eaed;
+            --secondary-color: #9aa0a6;
+            --dark-color: #f1f3f4;
+            --border-color: #5f6368;
+            --hover-color: #3c4043;
+            --event-preview-bg: #3c4043;
+            --failure-bg: #3c2d2d;
+            --failure-border: #5c3c3c;
+            background-color: #202124;
+        }
+        
+        .dark-mode .search-box {
+            background-color: #3c4043;
+            color: #e8eaed;
+            border-color: #5f6368;
+        }
+        
+        .dark-mode .days div {
+            color: #e8eaed;
+            background-color: var(--day-bg);
+            border-color: var(--border-color);
+        }
+
+        .dark-mode .days div.current-day {
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        .dark-mode .days div.has-event {
+            background-color: #3c4043;
+        }
+
+        .dark-mode .days div.has-event:hover {
+            background-color: var(--hover-color);
+        }
+
+        .dark-mode .days div.event-type-1:after { background-color: var(--primary-color); border-color: var(--dark-color); }
+        .dark-mode .days div.event-type-2:after { background-color: var(--success-color); border-color: var(--dark-color); }
+        .dark-mode .days div.event-type-3:after { background-color: var(--warning-color); border-color: var(--dark-color); }
+        .dark-mode .days div.event-type-4:after { background-color: var(--danger-color); border-color: var(--dark-color); }
+        .dark-mode .days div.event-type-5:after { background-color: var(--info-color); border-color: var(--dark-color); }
+
+        .dark-mode .week-day-header {
+            background-color: #3c4043;
+            color: #e8eaed;
+        }
+
+        .dark-mode .week-day {
+            background-color: #2d2f33;
+            border-color: #5f6368;
+        }
+
+        .dark-mode .week-day.current-day .week-day-number {
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        .dark-mode .event-item {
+            background-color: #3c4043;
+            border-left-color: var(--primary-color);
+        }
+
+        .dark-mode .event-title,
+        .dark-mode .event-description {
+            color: #e8eaed;
+        }
+
+        .dark-mode .event-date {
+            color: #9aa0a6;
+        }
+
+        .dark-mode .multi-day-checkbox {
+            color: #e8eaed;
+        }
+        
+        .dark-mode .view-btn {
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .dark-mode .view-btn.active {
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        .dark-mode .weekly-notes {
+            background-color: #3c4043;
+            border-color: #5f6368;
+        }
+
+        .dark-mode .note-item {
+            background-color: #2d2f33;
+        }
+
+        .dark-mode .note-content {
+            background-color: #2d2f33;
+            border-color: #5f6368;
+            color: #e8eaed;
+        }
+        
+        .dark-mode .agenda-title,
+        .dark-mode .day-events-title {
+            color: #e8eaed !important;
+            border-bottom-color: #5f6368 !important;
+        }
+
+        .dark-mode .event-title,
+        .dark-mode .event-description {
+            color: #e8eaed !important;
+        }
+
+        .dark-mode .event-date {
+            color: #9aa0a6 !important;
+        }
+
+        .dark-mode .failure-tab {
+            background-color: #3c4043;
+            color: #e8eaed;
+        }
+
+        .dark-mode .failure-tab.active {
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        .dark-mode .failure-tab:hover:not(.active) {
+            background-color: #5c5f63;
+        }
+
+        .dark-mode th {
+            background-color: #3c4043;
+            color: #e8eaed;
+        }
+
+        .dark-mode td {
+            background-color: #2d2f33;
+            color: #e8eaed;
+        }
+
+        .dark-mode .image-drop-area {
+            background-color: #3c4043;
+            border-color: #5f6368;
+        }
+
+        .dark-mode .image-drop-area.highlight {
+            border-color: var(--primary-color);
+            background-color: rgba(66, 133, 244, 0.2);
+        }
+
+        .dark-mode .image-preview {
+            border-color: #5f6368;
+        }
+        
+        @media (max-width: 768px) {
+            .calendar-container {
+                max-width: 100%;
+                border-radius: 0;
+                min-width: 150px;
+            }
+            
+            .calendar-header {
+                flex-direction: column;
+                gap: 12px;
+                padding-bottom: 12px;
+            }
+            
+            .month-navigation {
+                order: 1;
+                width: 100%;
+                justify-content: center;
+            }
+            
+            .view-controls {
+                order: 2;
+                margin: 0 auto;
+            }
+            
+            .settings-controls {
+                order: 3;
+                margin: 0 auto;
+            }
+            
+            .days div {
+                padding: 12px 0;
+                font-size: 1.3rem;
+            }
+            
+            .event-input {
+                padding: 10px;
+            }
+
+            .event-actions {
+                flex-direction: column;
+                gap: 6px;
+            }
+            
+            .event-item {
+                padding: 10px;
+            }
+
+            .size-controls {
+                margin-left: 0;
+                width: 100%;
+                justify-content: flex-end;
+            }
+            
+            .size-controls input[type="range"] {
+                width: 80px;
+            }
+            
+            .week-grid {
+                min-height: 200px;
+            }
+            
+            .week-event {
+                font-size: 0.7rem;
+            }
+            
+            .note-actions {
+                flex-wrap: wrap;
+            }
+            
+            .note-category-select {
+                width: 100%;
+                margin-bottom: 8px;
+            }
+            
+            .failures-tabs {
+                flex-wrap: wrap;
+            }
+            
+            .failure-tab {
+                padding: 8px 12px;
+                font-size: 0.9rem;
+            }
+            
+            button {
+                width: 100%;
+                margin-bottom: 8px;
+            }
+
+            /* Ajustes para cuadros de texto en móviles */
+            .failure-textarea {
+                min-height: 100px;
+                font-size: 0.9rem;
+                padding: 10px;
+            }
+
+            .failure-description {
+                min-height: 120px;
+            }
+
+            .failure-diagnosis,
+            .failure-solution {
+                min-height: 110px;
+            }
+
+            .failure-preventive {
+                min-height: 100px;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            body {
+                padding: 0;
+            }
+            
+            .day-names div {
+                font-size: 0.8rem;
+                padding: 6px 0;
+            }
+            
+            .days div {
+                padding: 10px 0;
+                font-size: 1.1rem;
+            }
+            
+            .event-title {
+                font-size: 1rem;
+            }
+            
+            .event-description {
+                font-size: 0.85rem;
+            }
+            
+            .theme-color {
+                width: 20px;
+                height: 20px;
+            }
+            
+            .event-input button, .event-actions button {
+                width: 100%;
+            }
+            
+            .week-view {
+                padding: 6px;
+            }
+            
+            .week-day-header {
+                font-size: 0.8rem;
+                padding: 6px;
+            }
+            
+            .week-day-number {
+                font-size: 0.9rem;
+            }
+            
+            .note-item {
+                padding: 10px;
+            }
+            
+            .note-content {
+                min-height: 60px;
+            }
+
+            /* Ajustes adicionales para móviles pequeños */
+            .failure-textarea {
+                min-height: 80px;
+                font-size: 0.85rem;
+                padding: 8px;
+            }
+
+            .failure-description {
+                min-height: 100px;
+            }
+
+            .failure-diagnosis,
+            .failure-solution {
+                min-height: 90px;
+            }
+
+            .failure-preventive {
+                min-height: 80px;
+            }
+        }
+        
+        .keyboard-nav .days div:focus,
+        .keyboard-nav .view-btn:focus,
+        .keyboard-nav .month-navigation button:focus,
+        .keyboard-nav .theme-color:focus,
+        .keyboard-nav .dark-mode-toggle:focus,
+        .keyboard-nav .size-controls button:focus,
+        .keyboard-nav .event-actions button:focus,
+        .keyboard-nav .week-event:focus {
+            outline: 2px solid var(--primary-color);
+            outline-offset: 2px;
+        }
+    </style>
+</head>
+<body>
+    <div class="notification" id="notification"></div>
+    
+    <!-- Modal para vista ampliada de imágenes -->
+    <div id="image-modal" class="modal">
+        <span class="close">&times;</span>
+        <div class="modal-content">
+            <img id="modal-image" class="modal-image">
+        </div>
+    </div>
+    
+    <div class="calendar-container">
+        <div class="calendar-header">
+            <div class="month-navigation">
+                <button id="prev" onclick="prevMonth()" aria-label="Mes anterior">❮</button>
+                <h2 id="month-year"></h2>
+                <button id="next" onclick="nextMonth()" aria-label="Mes siguiente">❯</button>
+            </div>
+            
+            <div class="view-controls">
+                <button class="view-btn" onclick="changeView('calendar')">Mensual</button>
+                <button class="view-btn" onclick="changeView('week')">Semanal</button>
+                <button class="view-btn" onclick="changeView('agenda')">Agenda</button>
+                <button class="view-btn" onclick="changeView('failures')">Registro de Fallas</button>
+            </div>
+            
+            <div class="settings-controls">
+                <div class="theme-selector">
+                    <div class="theme-color selected" style="background-color: #4285F4;" onclick="changeThemeColor('#4285F4')" aria-label="Color azul" tabindex="0"></div>
+                    <div class="theme-color" style="background-color: #EA4335;" onclick="changeThemeColor('#EA4335')" aria-label="Color rojo" tabindex="0"></div>
+                    <div class="theme-color" style="background-color: #34A853;" onclick="changeThemeColor('#34A853')" aria-label="Color verde" tabindex="0"></div>
+                    <div class="theme-color" style="background-color: #FBBC05;" onclick="changeThemeColor('#FBBC05')" aria-label="Color amarillo" tabindex="0"></div>
+                    <div class="theme-color" style="background-color: #673AB7;" onclick="changeThemeColor('#673AB7')" aria-label="Color morado" tabindex="0"></div>
+                </div>
+                
+                <button class="dark-mode-toggle" onclick="toggleDarkMode()" title="Modo nocturno" aria-label="Alternar modo oscuro">🌙</button>
+            </div>
+        </div>
+        
+        <div class="calendar-tools">
+            <input type="text" id="search-box" class="search-box" placeholder="Buscar eventos..." oninput="searchEvents()" aria-label="Buscar eventos">
+            <div class="size-controls">
+                <button onclick="adjustSize(-10)" title="Reducir tamaño" aria-label="Reducir tamaño">−</button>
+                <input type="range" id="calendar-size" min="40" max="150" value="100" 
+                       oninput="updateCalendarSize(this.value)" title="Ajustar tamaño del calendario" aria-label="Ajustar tamaño del calendario">
+                <button onclick="adjustSize(10)" title="Aumentar tamaño" aria-label="Aumentar tamaño">+</button>
+            </div>
+        </div>
+        
+        <div class="calendar-body" id="calendar-view">
+            <div class="day-names">
+                <div>Dom</div>
+                <div>Lun</div>
+                <div>Mar</div>
+                <div>Mié</div>
+                <div>Jue</div>
+                <div>Vie</div>
+                <div>Sáb</div>
+            </div>
+            <div id="days" class="days"></div>
+        </div>
+        
+        <div id="week-view" class="week-view">
+            <div class="week-header" id="week-header"></div>
+            <div class="week-grid" id="week-grid"></div>
+            <div class="weekly-notes">
+                <h3>Notas Rápidas</h3>
+                <div class="notes-container" id="weekly-notes-container"></div>
+                <button class="add-note-btn" onclick="addNewNote()">
+                    <span>+</span> Agregar nota
+                </button>
+            </div>
+        </div>
+        
+        <div id="agenda-view" class="agenda-view"></div>
+        
+        <div id="failures-view" class="failures-view">
+            <div class="failures-container">
+                <div class="failures-tabs" id="failures-tabs"></div>
+                <div id="failures-content"></div>
+            </div>
+            <div class="actions">
+                <button class="btn-primary" onclick="addNewFailure()">
+                    + Agregar Nueva Falla
+                </button>
+            </div>
+        </div>
+        
+        <div id="event-display" class="event-display"></div>
+        
+        <div id="event-input" class="event-input">
+            <input type="text" id="event-title" placeholder="Título del evento" required aria-label="Título del evento">
+            <textarea id="event-description" placeholder="Descripción (opcional)" aria-label="Descripción del evento"></textarea>
+            
+            <div class="multi-day-controls">
+                <div class="multi-day-checkbox">
+                    <input type="checkbox" id="multi-day" onchange="toggleMultiDay()" aria-label="Evento de varios días">
+                    <label for="multi-day">Evento de varios días</label>
+                </div>
+            </div>
+            
+            <div id="end-date-container" style="display: none;">
+                <label for="event-end-date">Fecha de finalización:</label>
+                <input type="date" id="event-end-date" aria-label="Fecha de finalización del evento">
+            </div>
+            
+            <select id="event-category" aria-label="Categoría del evento">
+                <option value="1">Trabajo</option>
+                <option value="2">Personal</option>
+                <option value="3">Familia</option>
+                <option value="4">Urgente</option>
+                <option value="5">Otro</option>
+            </select>
+            
+            <div class="event-actions">
+                <button class="save-btn" onclick="saveEvent()">Guardar</button>
+                <button class="cancel-btn" onclick="cancelEvent()">Cancelar</button>
+            </div>
+        </div>
+        
+        <div id="event-preview" class="event-preview"></div>
+    </div>
+
+    <script>
+        const monthNames = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"]; 
+        const dayNames = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+        const shortDayNames = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+        
+        let currentDate = new Date();
+        let events = {};
+        let weeklyNotes = [];
+        let failures = [];
+        let activeFailureTab = 0;
+        let selectedDate = null;
+        let editingEvent = false;
+        let originalEventKey = null;
+        let originalEventData = null;
+        let darkMode = false;
+        let currentSize = 100;
+        let currentView = 'calendar';
+        let dragEvent = null;
+        let dragStartDate = null;
+        let keyboardNavigation = false;
+
+        // Función mejorada para cargar eventos
+        function loadEvents() {
+            const savedEvents = localStorage.getItem('calendarEvents');
+            if (savedEvents) {
+                try {
+                    events = JSON.parse(savedEvents);
+                    
+                    // Convertir objetos antiguos a arrays si es necesario
+                    for (const date in events) {
+                        if (!Array.isArray(events[date])) {
+                            const singleEvent = events[date];
+                            events[date] = [singleEvent];
+                        }
+                    }
+                } catch (e) {
+                    console.error("Error al cargar eventos:", e);
+                    events = {};
+                    localStorage.removeItem('calendarEvents');
+                }
+            } else {
+                events = {};
+            }
+        }
+
+        // Función mejorada para guardar eventos
+        function saveEvents() {
+            try {
+                localStorage.setItem('calendarEvents', JSON.stringify(events));
+                if (currentView === 'agenda') {
+                    renderAgenda();
+                } else if (currentView === 'week') {
+                    renderWeekView();
+                }
+            } catch (e) {
+                console.error("Error al guardar eventos:", e);
+                showNotification('Error al guardar eventos', 'error');
+            }
+        }
+
+        // Función mejorada para eliminar eventos
+        function confirmDelete(eventKey, eventTitle, eventDescription) {
+            if (confirm(`¿Estás seguro de que deseas eliminar el evento "${eventTitle}"?`)) {
+                if (!events[eventKey]) {
+                    showNotification('No se encontró el evento para eliminar', 'error');
+                    return;
+                }
+                
+                const eventIndex = events[eventKey].findIndex(
+                    e => e.title === eventTitle && 
+                    (e.description || null) === (eventDescription || null)
+                );
+                
+                if (eventIndex !== -1) {
+                    events[eventKey].splice(eventIndex, 1);
+                    
+                    if (events[eventKey].length === 0) {
+                        delete events[eventKey];
+                    }
+                    
+                    saveEvents();
+                    
+                    // Actualizar la vista actual
+                    if (currentView === 'calendar') {
+                        renderCalendar();
+                        if (selectedDate === eventKey) {
+                            selectDate(eventKey.split('-')[2]);
+                        }
+                    } else if (currentView === 'week') {
+                        renderWeekView();
+                    } else if (currentView === 'agenda') {
+                        renderAgenda();
+                    }
+                    
+                    showNotification('Evento eliminado correctamente');
+                } else {
+                    showNotification('No se encontró el evento para eliminar', 'error');
+                }
+            }
+        }
+
+        // Función para cambiar entre vistas
+        function changeView(view) {
+            currentView = view;
+            
+            document.getElementById('calendar-view').style.display = 'none';
+            document.getElementById('week-view').style.display = 'none';
+            document.getElementById('agenda-view').style.display = 'none';
+            document.getElementById('failures-view').style.display = 'none';
+            document.getElementById('event-display').style.display = 'none';
+            document.getElementById('event-input').style.display = 'none';
+            
+            if (view === 'calendar') {
+                document.getElementById('calendar-view').style.display = 'block';
+                document.getElementById('event-display').style.display = 'block';
+                renderCalendar();
+            } else if (view === 'week') {
+                document.getElementById('week-view').style.display = 'block';
+                renderWeekView();
+            } else if (view === 'agenda') {
+                document.getElementById('agenda-view').style.display = 'block';
+                renderAgenda();
+            } else if (view === 'failures') {
+                document.getElementById('failures-view').style.display = 'block';
+                renderFailures();
+            }
+            
+            document.querySelectorAll('.view-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.textContent.toLowerCase() === view) {
+                    btn.classList.add('active');
+                }
+            });
+        }
+
+        // Funciones del calendario (sin cambios)
+        function renderWeekView() {
+            const weekHeader = document.getElementById('week-header');
+            const weekGrid = document.getElementById('week-grid');
+            
+            weekHeader.innerHTML = '';
+            weekGrid.innerHTML = '';
+            
+            const today = new Date();
+            const currentDay = today.getDay();
+            const startDate = new Date(currentDate);
+            startDate.setDate(currentDate.getDate() - currentDate.getDay());
+            
+            for (let i = 0; i < 7; i++) {
+                const dayDate = new Date(startDate);
+                dayDate.setDate(startDate.getDate() + i);
+                
+                const isCurrentDay = dayDate.getDate() === today.getDate() && 
+                                    dayDate.getMonth() === today.getMonth() && 
+                                    dayDate.getFullYear() === today.getFullYear();
+                
+                const dayHeader = document.createElement('div');
+                dayHeader.className = `week-day-header ${isCurrentDay ? 'current-day' : ''}`;
+                dayHeader.textContent = `${shortDayNames[i]} ${dayDate.getDate()}`;
+                dayHeader.setAttribute('data-date', formatDate(dayDate));
+                weekHeader.appendChild(dayHeader);
+            }
+            
+            for (let i = 0; i < 7; i++) {
+                const dayDate = new Date(startDate);
+                dayDate.setDate(startDate.getDate() + i);
+                const dateKey = formatDate(dayDate);
+                
+                const dayCell = document.createElement('div');
+                dayCell.className = `week-day ${dayDate.getDate() === today.getDate() && 
+                                    dayDate.getMonth() === today.getMonth() && 
+                                    dayDate.getFullYear() === today.getFullYear() ? 'current-day' : ''}`;
+                
+                const dayNumber = document.createElement('div');
+                dayNumber.className = 'week-day-number';
+                dayNumber.textContent = dayDate.getDate();
+                dayCell.appendChild(dayNumber);
+                
+                if (events[dateKey]) {
+                    events[dateKey].forEach(event => {
+                        const eventElement = document.createElement('div');
+                        eventElement.className = `week-event type-${event.category || 1}`;
+                        eventElement.textContent = event.title;
+                        eventElement.setAttribute('data-event-key', dateKey);
+                        eventElement.setAttribute('data-event-title', event.title);
+                        eventElement.setAttribute('data-event-desc', event.description || '');
+                        eventElement.setAttribute('tabindex', '0');
+                        
+                        eventElement.addEventListener('mouseenter', (e) => showEventPreview(e, event, dateKey));
+                        eventElement.addEventListener('mouseleave', hideEventPreview);
+                        
+                        eventElement.setAttribute('draggable', 'true');
+                        eventElement.addEventListener('dragstart', (e) => {
+                            dragEvent = event;
+                            dragStartDate = dateKey;
+                            e.dataTransfer.setData('text/plain', dateKey);
+                            eventElement.classList.add('dragging');
+                        });
+                        
+                        eventElement.addEventListener('dragend', () => {
+                            eventElement.classList.remove('dragging');
+                            document.querySelectorAll('.drop-target').forEach(el => el.classList.remove('drop-target'));
+                        });
+                        
+                        eventElement.addEventListener('keydown', (e) => {
+                            if (e.key === 'Enter') {
+                                editEvent(dateKey, event.title, event.description);
+                            } else if (e.key === 'Delete') {
+                                confirmDelete(dateKey, event.title, event.description);
+                            }
+                        });
+                        
+                        dayCell.appendChild(eventElement);
+                    });
+                }
+                
+                dayCell.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    dayCell.classList.add('drop-target');
+                });
+                
+                dayCell.addEventListener('dragleave', () => {
+                    dayCell.classList.remove('drop-target');
+                });
+                
+                dayCell.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    dayCell.classList.remove('drop-target');
+                    
+                    if (dragEvent && dragStartDate) {
+                        const newDate = dayHeader.getAttribute('data-date');
+                        moveEvent(dragStartDate, newDate, dragEvent.title, dragEvent.description);
+                    }
+                });
+                
+                weekGrid.appendChild(dayCell);
+            }
+            
+            renderWeeklyNotes();
+        }
+
+        // Funciones del sistema de fallas - CORREGIDAS CON BADGES DINÁMICOS
+        function renderFailures() {
+            const tabsContainer = document.getElementById('failures-tabs');
+            const contentContainer = document.getElementById('failures-content');
+            
+            tabsContainer.innerHTML = '';
+            contentContainer.innerHTML = '';
+            
+            if (failures.length === 0) {
+                contentContainer.innerHTML = '<p>No hay fallas registradas.</p>';
+                return;
+            }
+            
+            failures.forEach((failure, index) => {
+                // Crear pestaña
+                const tab = document.createElement('div');
+                tab.className = `failure-tab ${index === activeFailureTab ? 'active' : ''}`;
+                tab.textContent = `Falla #${index + 1}`;
+                tab.onclick = () => switchFailureTab(index);
+                tabsContainer.appendChild(tab);
+                
+                // Crear contenido
+                const content = document.createElement('div');
+                content.className = `failure-content ${index === activeFailureTab ? 'active' : ''}`;
+                content.id = `failure-content-${index}`;
+                
+                // Determinar el color del badge según el estado (VALORES EN ESPAÑOL)
+                let statusBadgeClass = 'status-pending';
+                let statusText = 'Pendiente';
+                
+                if (failure.status === 'resuelto') {
+                    statusBadgeClass = 'status-resolved';
+                    statusText = 'Resuelto';
+                } else if (failure.status === 'en-proceso') {
+                    statusBadgeClass = 'status-in-progress';
+                    statusText = 'En Proceso';
+                } else if (failure.status === 'cerrado') {
+                    statusBadgeClass = 'status-critical';
+                    statusText = 'Cerrado';
+                }
+                
+                content.innerHTML = `
+                    <table>
+                        <tr>
+                            <th>Fecha del Incidente:</th>
+                            <td><input type="date" id="failure-date-${index}" value="${failure.date || ''}"></td>
+                        </tr>
+                        <tr>
+                            <th>Equipo/Sistema:</th>
+                            <td>
+                                <input type="text" id="failure-equipment-${index}" value="${failure.equipment || ''}" list="equipment-list-${index}">
+                                <datalist id="equipment-list-${index}">
+                                    <option value="Servidor Principal">
+                                    <option value="Red Corporativa">
+                                    <option value="Estación de Trabajo">
+                                    <option value="Sistema de Backup">
+                                </datalist>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>Ubicación:</th>
+                            <td>
+                                <input type="text" id="failure-location-${index}" value="${failure.location || ''}" list="location-list-${index}">
+                                <datalist id="location-list-${index}">
+                                    <option value="Oficinas - Ascenty">
+                                    <option value="Oficinas - Cliente">
+                                </datalist>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>Reportado por:</th>
+                            <td>
+                                <input type="text" id="failure-reportedBy-${index}" value="${failure.reportedBy || ''}" list="users-${index}">
+                                <datalist id="users-${index}">
+                                    <option value="Moises Hernandez">
+                                </datalist>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>Nivel de Urgencia:</th>
+                            <td>
+                                <select id="failure-urgency-${index}">
+                                    <option value="baja" ${failure.urgency === 'baja' ? 'selected' : ''}>Baja</option>
+                                    <option value="media" ${failure.urgency === 'media' ? 'selected' : ''}>Media</option>
+                                    <option value="alta" ${failure.urgency === 'alta' ? 'selected' : ''}>Alta</option>
+                                </select>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>Estado:</th>
+                            <td>
+                                <select id="failure-status-${index}">
+                                    <option value="pendiente" ${failure.status === 'pendiente' ? 'selected' : ''}>Pendiente</option>
+                                    <option value="en-proceso" ${failure.status === 'en-proceso' ? 'selected' : ''}>En Proceso</option>
+                                    <option value="resuelto" ${failure.status === 'resuelto' ? 'selected' : ''}>Resuelto</option>
+                                    <option value="cerrado" ${failure.status === 'cerrado' ? 'selected' : ''}>Cerrado</option>
+                                </select>
+                                <span class="status-badge ${statusBadgeClass}">${statusText}</span>
+                            </td>
+                        </tr>
+                    </table>
+                    
+                    <div class="section">
+                        <h3>Descripción del Problema</h3>
+                        <textarea id="failure-description-${index}" class="failure-textarea failure-description">${failure.description || ''}</textarea>
+                    </div>
+                    
+                    <div class="section">
+                        <h3>Evidencia Visual</h3>
+                        <div class="image-drop-area" id="image-drop-${index}"
+                             ondragover="handleDragOver(event, ${index})" 
+                             ondragleave="handleDragLeave(event, ${index})" 
+                             ondrop="handleDrop(event, ${index})">
+                            Arrastra y suelta las imágenes aquí o haz clic en "Añadir imagen"
+                            <div class="image-preview-container" id="image-preview-${index}">
+                                ${renderImagePreviews(failure.images || [], index)}
+                            </div>
+                            <input type="file" id="image-upload-${index}" accept="image/*" multiple style="display: none;">
+                            <button class="btn-primary" onclick="document.getElementById('image-upload-${index}').click()">+ Añadir imagen</button>
+                        </div>
+                    </div>
+                    
+                    <div class="section">
+                        <h3>Diagnóstico</h3>
+                        <textarea id="failure-diagnosis-${index}" class="failure-textarea failure-diagnosis">${failure.diagnosis || ''}</textarea>
+                    </div>
+                    
+                    <div class="section">
+                        <h3>Solución Implementada</h3>
+                        <textarea id="failure-solution-${index}" class="failure-textarea failure-solution">${failure.solution || ''}</textarea>
+                    </div>
+                    
+                    <div class="section">
+                        <h3>Acciones Preventivas</h3>
+                        <textarea id="failure-preventive-${index}" class="failure-textarea failure-preventive" placeholder="Describa las acciones preventivas implementadas para evitar futuras ocurrencias...">
+                            ${failure.preventiveActions || ''}
+                        </textarea>
+                    </div>
+                    
+                    <div class="actions">
+                        <button class="save-btn" onclick="saveFailure(${index})">Guardar</button>
+                        <button class="pdf-btn" onclick="exportFailureToPDF(${index})">Exportar a PDF</button>
+                        <button class="delete-btn" onclick="confirmDeleteFailure(${index})">Eliminar</button>
+                    </div>
+                `;
+                
+                contentContainer.appendChild(content);
+                
+                // AGREGADO: Event listener para actualizar badge dinámicamente
+                const statusSelect = document.getElementById(`failure-status-${index}`);
+                const statusBadge = content.querySelector('.status-badge');
+                
+                if (statusSelect && statusBadge) {
+                    statusSelect.addEventListener('change', function() {
+                        updateStatusBadge(this.value, statusBadge);
+                    });
+                }
+                
+                // Configurar el evento para cargar imágenes
+                const imageUpload = document.getElementById(`image-upload-${index}`);
+                if (imageUpload) {
+                    imageUpload.addEventListener('change', function(e) {
+                        handleImageUpload(e.target.files, index);
+                    });
+                }
+            });
+        }
+
+        // FUNCIÓN NUEVA: Actualizar badge de estado dinámicamente
+        function updateStatusBadge(status, badgeElement) {
+            let statusBadgeClass = 'status-pending';
+            let statusText = 'Pendiente';
+            
+            if (status === 'resuelto') {
+                statusBadgeClass = 'status-resolved';
+                statusText = 'Resuelto';
+            } else if (status === 'en-proceso') {
+                statusBadgeClass = 'status-in-progress';
+                statusText = 'En Proceso';
+            } else if (status === 'cerrado') {
+                statusBadgeClass = 'status-critical';
+                statusText = 'Cerrado';
+            }
+            
+            // Actualizar clases y texto
+            badgeElement.className = 'status-badge ' + statusBadgeClass;
+            badgeElement.textContent = statusText;
+        }
+
+        // Función para renderizar las previsualizaciones de imágenes
+        function renderImagePreviews(images, failureIndex) {
+            if (!images || images.length === 0) return '';
+            
+            return images.map((img, imgIndex) => `
+                <div class="image-preview">
+                    <img src="${img}" alt="Evidencia de falla" onclick="openModal('${img}')">
+                    <button class="remove-image" onclick="removeImage(${failureIndex}, ${imgIndex})">×</button>
+                </div>
+            `).join('');
+        }
+
+        // Función para abrir el modal con la imagen ampliada
+        function openModal(imageSrc) {
+            const modal = document.getElementById('image-modal');
+            const modalImage = document.getElementById('modal-image');
+            
+            modalImage.src = imageSrc;
+            modal.style.display = 'block';
+        }
+
+        // Función para cambiar entre pestañas de fallas
+        function switchFailureTab(index) {
+            activeFailureTab = index;
+            renderFailures();
+        }
+
+        // Función para agregar una nueva falla - ACTUALIZADA CON VALORES EN ESPAÑOL
+        function addNewFailure() {
+            failures.push({
+                date: new Date().toISOString().split('T')[0],
+                equipment: '',
+                location: '',
+                reportedBy: '',
+                urgency: 'media', // Cambiado a español
+                status: 'pendiente', // Cambiado a español
+                description: '',
+                images: [],
+                diagnosis: '',
+                solution: '',
+                preventiveActions: ''
+            });
+            
+            activeFailureTab = failures.length - 1;
+            renderFailures();
+        }
+
+        // Función para guardar una falla - ACTUALIZADA CON VALORES EN ESPAÑOL
+        function saveFailure(index) {
+            if (index < 0 || index >= failures.length) return;
+            
+            // Validación básica
+            const date = document.getElementById(`failure-date-${index}`).value;
+            const equipment = document.getElementById(`failure-equipment-${index}`).value;
+            const description = document.getElementById(`failure-description-${index}`).value;
+            
+            if (!date) {
+                showNotification('Por favor ingrese la fecha del incidente', 'error');
+                return;
+            }
+            
+            if (!equipment) {
+                showNotification('Por favor especifique el equipo/sistema afectado', 'error');
+                return;
+            }
+            
+            if (!description) {
+                showNotification('Por favor describa el problema', 'error');
+                return;
+            }
+            
+            failures[index] = {
+                date: date,
+                equipment: equipment,
+                location: document.getElementById(`failure-location-${index}`).value,
+                reportedBy: document.getElementById(`failure-reportedBy-${index}`).value,
+                urgency: document.getElementById(`failure-urgency-${index}`).value,
+                status: document.getElementById(`failure-status-${index}`).value,
+                description: description,
+                images: failures[index].images || [],
+                diagnosis: document.getElementById(`failure-diagnosis-${index}`).value,
+                solution: document.getElementById(`failure-solution-${index}`).value,
+                preventiveActions: document.getElementById(`failure-preventive-${index}`).value
+            };
+            
+            saveFailuresToLocalStorage();
+            showNotification(`Falla #${index + 1} guardada correctamente`);
+        }
+
+        // Función para confirmar eliminación de una falla
+        function confirmDeleteFailure(index) {
+            if (confirm(`¿Estás seguro de que deseas eliminar la Falla #${index + 1}?`)) {
+                failures.splice(index, 1);
+                activeFailureTab = Math.max(0, activeFailureTab - 1);
+                saveFailuresToLocalStorage();
+                renderFailures();
+                showNotification('Falla eliminada');
+            }
+        }
+
+        // Función para migrar datos existentes de inglés a español
+        function migrateFailureData() {
+            let needsMigration = false;
+            
+            failures.forEach(failure => {
+                // Migrar estados
+                if (failure.status === 'pending') {
+                    failure.status = 'pendiente';
+                    needsMigration = true;
+                } else if (failure.status === 'in-progress') {
+                    failure.status = 'en-proceso';
+                    needsMigration = true;
+                } else if (failure.status === 'resolved') {
+                    failure.status = 'resuelto';
+                    needsMigration = true;
+                } else if (failure.status === 'closed') {
+                    failure.status = 'cerrado';
+                    needsMigration = true;
+                }
+                
+                // Migrar niveles de urgencia
+                if (failure.urgency === 'low') {
+                    failure.urgency = 'baja';
+                    needsMigration = true;
+                } else if (failure.urgency === 'medium') {
+                    failure.urgency = 'media';
+                    needsMigration = true;
+                } else if (failure.urgency === 'high') {
+                    failure.urgency = 'alta';
+                    needsMigration = true;
+                }
+            });
+            
+            if (needsMigration) {
+                saveFailuresToLocalStorage();
+                console.log('Datos de fallas migrados exitosamente al español');
+            }
+        }
+
+        // Manejo de arrastrar y soltar imágenes
+        function handleDragOver(e, index) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.target.classList.add('highlight');
+        }
+
+        function handleDragLeave(e, index) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.target.classList.remove('highlight');
+        }
+
+        function handleDrop(e, index) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.target.classList.remove('highlight');
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleImageUpload(files, index);
+            }
+        }
+
+        // Función para manejar la subida de imágenes
+        function handleImageUpload(files, failureIndex) {
+            if (!failures[failureIndex].images) {
+                failures[failureIndex].images = [];
+            }
+            
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                if (file.type.match('image.*')) {
+                    const reader = new FileReader();
+                    
+                    reader.onload = (function(failureIdx) {
+                        return function(e) {
+                            failures[failureIdx].images.push(e.target.result);
+                            saveFailuresToLocalStorage();
+                            renderFailures();
+                        };
+                    })(failureIndex);
+                    
+                    reader.readAsDataURL(file);
+                }
+            }
+        }
+
+        // Función para eliminar una imagen
+        function removeImage(failureIndex, imageIndex) {
+            if (failures[failureIndex] && failures[failureIndex].images) {
+                failures[failureIndex].images.splice(imageIndex, 1);
+                saveFailuresToLocalStorage();
+                renderFailures();
+            }
+        }
+
+        // Guardar fallas en localStorage
+        function saveFailuresToLocalStorage() {
+            localStorage.setItem('failuresData', JSON.stringify(failures));
+        }
+
+        // Cargar fallas desde localStorage - ACTUALIZADA CON MIGRACIÓN
+        function loadFailuresFromLocalStorage() {
+            const savedFailures = localStorage.getItem('failuresData');
+            if (savedFailures) {
+                failures = JSON.parse(savedFailures);
+                // Migrar datos existentes si es necesario
+                migrateFailureData();
+            }
+        }
+
+        // Función para exportar a PDF una falla
+        async function exportFailureToPDF(failureIndex) {
+            if (failures.length === 0 || !failures[failureIndex]) {
+                showNotification('No hay fallas registradas para exportar', 'error');
+                return;
+            }
+
+            const failure = failures[failureIndex];
+            const { jsPDF } = window.jspdf;
+            
+            // Configuración del documento
+            const doc = new jsPDF({
+                orientation: 'portrait',
+                unit: 'mm',
+                format: 'a4'
+            });
+
+            // Margenes y configuración
+            const margin = 15;
+            const pageWidth = doc.internal.pageSize.getWidth() - 2 * margin;
+            const currentDate = new Date();
+            const formattedDate = currentDate.toLocaleDateString('es-ES', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+
+            // Variables para posición del contenido
+            let yPosition = margin;
+            
+            // 1. PRIMERO COLOCAMOS EL TÍTULO
+            doc.setFontSize(18);
+            doc.setTextColor(66, 133, 244);
+            
+            // Calculamos el ancho del título para centrarlo correctamente
+            const title = 'REPORTE DE FALLA TÉCNICA';
+            const titleWidth = doc.getStringUnitWidth(title) * doc.internal.getFontSize() / doc.internal.scaleFactor;
+            const titleX = margin + (pageWidth - titleWidth) / 2;
+            
+            doc.text(title, titleX, yPosition + 10);
+            
+            // 3. INFORMACIÓN ADICIONAL (fecha y número de reporte)
+            doc.setFontSize(10);
+            doc.setTextColor(100, 100, 100);
+            
+            // Número de reporte alineado a la izquierda
+            doc.text(`Número de reporte: F-${failureIndex + 1}`, margin, yPosition + 16);
+            
+            // Fecha alineada a la derecha
+            const dateX = doc.internal.pageSize.getWidth() - margin;
+            doc.text(`Generado el: ${formattedDate}`, dateX, yPosition + 16, { align: 'right' });
+
+            // Línea divisoria debajo del encabezado
+            yPosition += 22; // Espacio adicional después del encabezado
+            doc.setDrawColor(66, 133, 244);
+            doc.setLineWidth(0.5);
+            doc.line(margin, yPosition, doc.internal.pageSize.getWidth() - margin, yPosition);
+            
+            yPosition += 8; // Espacio después de la línea
+
+            // Información básica de la falla
+            doc.setFontSize(14);
+            doc.setTextColor(66, 133, 244);
+            doc.text('INFORMACIÓN BÁSICA', margin, yPosition);
+            yPosition += 8;
+            
+            doc.setFontSize(10);
+            doc.setTextColor(0, 0, 0);
+            
+            // Tabla de información básica
+            const basicInfo = [
+                ['Fecha del Incidente', failure.date || 'No especificada'],
+                ['Equipo/Sistema', failure.equipment || 'No especificado'],
+                ['Ubicación', failure.location || 'No especificada'],
+                ['Reportado por', failure.reportedBy || 'No especificado'],
+                ['Nivel de Urgencia', getUrgencyName(failure.urgency)],
+                ['Estado', getStatusName(failure.status)]
+            ];
+            
+            doc.autoTable({
+                startY: yPosition,
+                head: [['Campo', 'Valor']],
+                body: basicInfo,
+                margin: { left: margin, right: margin },
+                styles: {
+                    fontSize: 10,
+                    cellPadding: 4,
+                    overflow: 'linebreak'
+                },
+                headStyles: {
+                    fillColor: [66, 133, 244],
+                    textColor: [255, 255, 255],
+                    fontStyle: 'bold'
+                },
+                columnStyles: {
+                    0: { fontStyle: 'bold', cellWidth: 40 }
+                }
+            });
+            
+            yPosition = doc.lastAutoTable.finalY + 10;
+
+            // Descripción del problema
+            doc.setFontSize(14);
+            doc.setTextColor(66, 133, 244);
+            doc.text('DESCRIPCIÓN DEL PROBLEMA', margin, yPosition);
+            yPosition += 8;
+            
+            doc.setFontSize(10);
+            doc.setTextColor(0, 0, 0);
+            const description = failure.description || 'No hay descripción disponible';
+            const descriptionLines = doc.splitTextToSize(description, pageWidth);
+            doc.text(descriptionLines, margin, yPosition);
+            yPosition += (descriptionLines.length * 5) + 10;
+
+            // Diagnóstico
+            doc.setFontSize(14);
+            doc.setTextColor(66, 133, 244);
+            doc.text('DIAGNÓSTICO', margin, yPosition);
+            yPosition += 8;
+            
+            doc.setFontSize(10);
+            doc.setTextColor(0, 0, 0);
+            const diagnosis = failure.diagnosis || 'No hay diagnóstico disponible';
+            const diagnosisLines = doc.splitTextToSize(diagnosis, pageWidth);
+            doc.text(diagnosisLines, margin, yPosition);
+            yPosition += (diagnosisLines.length * 5) + 10;
+
+            // Solución implementada
+            doc.setFontSize(14);
+            doc.setTextColor(66, 133, 244);
+            doc.text('SOLUCIÓN IMPLEMENTADA', margin, yPosition);
+            yPosition += 8;
+            
+            doc.setFontSize(10);
+            doc.setTextColor(0, 0, 0);
+            const solution = failure.solution || 'No hay solución disponible';
+            const solutionLines = doc.splitTextToSize(solution, pageWidth);
+            doc.text(solutionLines, margin, yPosition);
+            yPosition += (solutionLines.length * 5) + 10;
+
+            // Acciones preventivas
+            doc.setFontSize(14);
+            doc.setTextColor(66, 133, 244);
+            doc.text('ACCIONES PREVENTIVAS', margin, yPosition);
+            yPosition += 8;
+            
+            doc.setFontSize(10);
+            doc.setTextColor(0, 0, 0);
+            const preventive = failure.preventiveActions || 'No se especificaron acciones preventivas';
+            const preventiveLines = doc.splitTextToSize(preventive, pageWidth);
+            doc.text(preventiveLines, margin, yPosition);
+            yPosition += (preventiveLines.length * 5) + 15;
+
+            // Evidencia visual (imágenes)
+            if (failure.images && failure.images.length > 0) {
+                doc.setFontSize(14);
+                doc.setTextColor(66, 133, 244);
+                doc.text('EVIDENCIA VISUAL', margin, yPosition);
+                yPosition += 8;
+                
+                doc.setFontSize(10);
+                doc.setTextColor(0, 0, 0);
+                doc.text('A continuación se muestran las imágenes relacionadas con esta falla:', margin, yPosition);
+                yPosition += 8;
+                
+                // Procesar imágenes
+                const imagesPerRow = 2;
+                const imageWidth = (pageWidth - (imagesPerRow - 1) * 5) / imagesPerRow;
+                const imageHeight = imageWidth * 0.75;
+                
+                for (let i = 0; i < failure.images.length; i++) {
+                    // Verificar si necesitamos una nueva página
+                    if (yPosition + imageHeight > doc.internal.pageSize.getHeight() - margin) {
+                        doc.addPage();
+                        yPosition = margin;
+                    }
+                    
+                    const col = i % imagesPerRow;
+                    const row = Math.floor(i / imagesPerRow);
+                    
+                    const x = margin + (col * (imageWidth + 5));
+                    const y = yPosition + (row * (imageHeight + 10));
+                    
+                    try {
+                        // Agregar imagen con borde y etiqueta
+                        doc.setDrawColor(200, 200, 200);
+                        doc.rect(x, y, imageWidth, imageHeight);
+                        doc.addImage(failure.images[i], 'JPEG', x + 2, y + 2, imageWidth - 4, imageHeight - 4);
+                        
+                        // Etiqueta de la imagen
+                        doc.setFontSize(8);
+                        doc.text(`Imagen ${i + 1}`, x + 5, y + imageHeight - 5);
+                    } catch (error) {
+                        console.error('Error al agregar imagen:', error);
+                        doc.text(`Error al cargar imagen ${i + 1}`, x, y);
+                    }
+                }
+                
+                // Actualizar posición Y después de las imágenes
+                const totalRows = Math.ceil(failure.images.length / imagesPerRow);
+                yPosition += totalRows * (imageHeight + 15);
+            }
+
+            // Pie de página
+            doc.setFontSize(10);
+            doc.setTextColor(150, 150, 150);
+            doc.text('© ' + new Date().getFullYear() + ' - Sistema de Gestión de Fallas Técnicas', 
+                   doc.internal.pageSize.getWidth() / 2, 
+                   doc.internal.pageSize.getHeight() - 10, 
+                   { align: 'center' });
+
+            // Guardar el PDF
+            doc.save(`Reporte_Falla_${failureIndex + 1}_${formatDate(currentDate)}.pdf`);
+            showNotification('PDF generado con éxito', 'success');
+        }
+
+        // Funciones auxiliares para PDF
+        function getUrgencyName(urgency) {
+            const urgencies = {
+                'baja': 'Baja',
+                'media': 'Media',
+                'alta': 'Alta'
+            };
+            return urgencies[urgency] || 'No especificada';
+        }
+
+        function getStatusName(status) {
+            const statuses = {
+                'pendiente': 'Pendiente',
+                'en-proceso': 'En Proceso',
+                'resuelto': 'Resuelto',
+                'cerrado': 'Cerrado'
+            };
+            return statuses[status] || 'No especificado';
+        }
+
+        // Resto de funciones del calendario (sin cambios)
+        function loadWeeklyNotes() {
+            const savedNotes = localStorage.getItem('weeklyNotes');
+            if (savedNotes) {
+                weeklyNotes = JSON.parse(savedNotes);
+            }
+            renderWeeklyNotes();
+        }
+
+        function saveWeeklyNotes() {
+            localStorage.setItem('weeklyNotes', JSON.stringify(weeklyNotes));
+        }
+
+        function renderWeeklyNotes() {
+            const container = document.getElementById('weekly-notes-container');
+            container.innerHTML = '';
+            
+            weeklyNotes.forEach((note, index) => {
+                const noteElement = document.createElement('div');
+                noteElement.className = `note-item category-${note.category || 1}`;
+                noteElement.innerHTML = `
+                    <textarea class="note-content" data-index="${index}" 
+                              placeholder="Escribe tu nota aquí...">${note.content}</textarea>
+                    <div class="note-actions">
+                        <select class="note-category-select" data-index="${index}" 
+                                onchange="changeNoteCategory(${index}, this.value)">
+                            <option value="1" ${note.category == 1 ? 'selected' : ''}>Trabajo</option>
+                            <option value="2" ${note.category == 2 ? 'selected' : ''}>Personal</option>
+                            <option value="3" ${note.category == 3 ? 'selected' : ''}>Familia</option>
+                            <option value="4" ${note.category == 4 ? 'selected' : ''}>Urgente</option>
+                            <option value="5" ${note.category == 5 ? 'selected' : ''}>Otro</option>
+                        </select>
+                        <button class="save-note" onclick="saveNote(${index})">Guardar</button>
+                        <button class="delete-note" onclick="deleteNote(${index})">Eliminar</button>
+                    </div>
+                `;
+                container.appendChild(noteElement);
+            });
+        }
+
+        function addNewNote() {
+            weeklyNotes.push({
+                content: '',
+                date: new Date().toISOString(),
+                category: 1,
+                lastEdited: new Date().toISOString()
+            });
+            saveWeeklyNotes();
+            renderWeeklyNotes();
+            
+            const notes = document.querySelectorAll('.note-content');
+            if (notes.length > 0) {
+                notes[notes.length - 1].focus();
+            }
+        }
+
+        function changeNoteCategory(index, category) {
+            weeklyNotes[index].category = parseInt(category);
+            renderWeeklyNotes();
+        }
+
+        function saveNote(index) {
+            const noteContent = document.querySelector(`.note-content[data-index="${index}"]`).value;
+            weeklyNotes[index].content = noteContent;
+            weeklyNotes[index].lastEdited = new Date().toISOString();
+            saveWeeklyNotes();
+            showNotification('Nota guardada', 'success');
+            
+            document.querySelector(`.note-content[data-index="${index}"]`).focus();
+        }
+
+        function deleteNote(index) {
+            if (confirm('¿Estás seguro de que deseas eliminar esta nota?')) {
+                weeklyNotes.splice(index, 1);
+                saveWeeklyNotes();
+                renderWeeklyNotes();
+                showNotification('Nota eliminada');
+            }
+        }
+
+        // Resto de funciones del calendario (sin cambios)
+        function getCurrentButtonType() {
+            const currentThemeColor = getComputedStyle(document.documentElement)
+                .getPropertyValue('--primary-color').trim();
+            
+            if (currentThemeColor === '#EA4335') return 4;
+            if (currentThemeColor === '#34A853') return 2;
+            if (currentThemeColor === '#FBBC05') return 3;
+            if (currentThemeColor === '#673AB7') return 5;
+            return 1;
+        }
+
+        function updateAllButtons() {
+            const btnType = getCurrentButtonType();
+            
+            document.querySelectorAll('.add-another-btn').forEach(btn => {
+                btn.classList.remove('type-1', 'type-2', 'type-3', 'type-4', 'type-5');
+                btn.classList.add(`type-${btnType}`);
+                
+                if (btnType === 3) {
+                    btn.style.color = '#333';
+                } else {
+                    btn.style.color = 'white';
+                }
+            });
+        }
+
+        function moveEvent(oldDateKey, newDateKey, eventTitle, eventDescription) {
+            if (oldDateKey === newDateKey) return;
+            
+            const eventIndex = events[oldDateKey].findIndex(
+                e => e.title === eventTitle && e.description === eventDescription
+            );
+            
+            if (eventIndex === -1) return;
+            
+            const event = events[oldDateKey][eventIndex];
+            
+            const oldDate = new Date(oldDateKey.split('-')[0], oldDateKey.split('-')[1]-1, oldDateKey.split('-')[2]);
+            const newDate = new Date(newDateKey.split('-')[0], newDateKey.split('-')[1]-1, newDateKey.split('-')[2]);
+            const diffDays = Math.round((newDate - oldDate) / (1000 * 60 * 60 * 24));
+            
+            const newEvent = {
+                title: event.title,
+                description: event.description,
+                category: event.category,
+                endDate: event.endDate ? 
+                    formatDate(new Date(new Date(event.endDate).setDate(new Date(event.endDate).getDate() + diffDays))) : null
+            };
+            
+            events[oldDateKey].splice(eventIndex, 1);
+            if (events[oldDateKey].length === 0) {
+                delete events[oldDateKey];
+            }
+            
+            if (!events[newDateKey]) {
+                events[newDateKey] = [];
+            }
+            events[newDateKey].push(newEvent);
+            saveEvents();
+            
+            if (currentView === 'calendar') {
+                renderCalendar();
+            } else if (currentView === 'week') {
+                renderWeekView();
+            } else {
+                renderAgenda();
+            }
+            
+            showNotification(`Evento movido al ${newDateKey}`);
+        }
+
+        function showEventPreview(e, event, dateKey) {
+            const preview = document.getElementById('event-preview');
+            if (!preview) return;
+            
+            const date = new Date(dateKey.split('-')[0], dateKey.split('-')[1]-1, dateKey.split('-')[2]);
+            const formattedDate = `${dayNames[date.getDay()]}, ${date.getDate()} de ${monthNames[date.getMonth()]} de ${date.getFullYear()}`;
+            
+            let endDateInfo = '';
+            if (event.endDate) {
+                const endDate = new Date(event.endDate.split('-')[0], event.endDate.split('-')[1]-1, event.endDate.split('-')[2]);
+                if (endDate.getTime() !== date.getTime()) {
+                    endDateInfo = ` al ${endDate.getDate()} de ${monthNames[endDate.getMonth()]}`;
+                }
+            }
+            
+            preview.innerHTML = `
+                <div class="event-preview-title">${event.title}</div>
+                <div class="event-preview-date">${formattedDate}${endDateInfo}</div>
+                ${event.description ? `<div class="event-preview-description">${event.description}</div>` : ''}
+                <div class="event-category category-${event.category || 1}">
+                    ${getCategoryName(event.category || 1)}
+                </div>
+            `;
+            
+            preview.style.left = `${e.clientX + 15}px`;
+            preview.style.top = `${e.clientY + 15}px`;
+            preview.style.opacity = '1';
+        }
+
+        function hideEventPreview() {
+            const preview = document.getElementById('event-preview');
+            if (preview) {
+                preview.style.opacity = '0';
+            }
+        }
+
+        function renderAgenda(filter = 'all') {
+            const agendaContainer = document.getElementById('agenda-view');
+            let agendaHTML = '<h3 class="agenda-title">Agenda de Eventos</h3>';
+            
+            const sortedDates = Object.keys(events).sort((a, b) => {
+                return new Date(a) - new Date(b);
+            });
+            
+            if (sortedDates.length === 0) {
+                agendaHTML = '<p>No hay eventos en tu agenda.</p>';
+            } else {
+                sortedDates.forEach(date => {
+                    events[date].forEach(event => {
+                        if (filter !== 'all' && event.category != filter) return;
+                        
+                        const eventDate = new Date(date.split('-')[0], date.split('-')[1]-1, date.split('-')[2]);
+                        const formattedDate = `${dayNames[eventDate.getDay()]}, ${eventDate.getDate()} de ${monthNames[eventDate.getMonth()]} de ${eventDate.getFullYear()}`;
+                        
+                        let endDateInfo = '';
+                        if (event.endDate) {
+                            const endDate = new Date(event.endDate.split('-')[0], event.endDate.split('-')[1]-1, event.endDate.split('-')[2]);
+                            if (endDate.getTime() !== eventDate.getTime()) {
+                                endDateInfo = ` al ${endDate.getDate()} de ${monthNames[endDate.getMonth()]}`;
+                            }
+                        }
+                        
+                        agendaHTML += `
+                            <div class="event-item type-${event.category || 1} slide-in" tabindex="0">
+                                <div class="event-title">${event.title}</div>
+                                <div class="event-date">${formattedDate}${endDateInfo}</div>
+                                ${event.description ? `<div class="event-description">${event.description}</div>` : ''}
+                                <div class="event-category category-${event.category || 1}">
+                                    ${getCategoryName(event.category || 1)}
+                                </div>
+                                <div class="event-actions">
+                                    <button class="edit-btn" onclick="editEvent('${date}', '${escapeHtml(event.title)}', '${escapeHtml(event.description || '')}')">Editar</button>
+                                    <button class="delete-btn" onclick="confirmDelete('${date}', '${escapeHtml(event.title)}', '${escapeHtml(event.description || '')}')">Eliminar</button>
+                                </div>
+                            </div>
+                        `;
+                    });
+                });
+            }
+            
+            agendaContainer.innerHTML = agendaHTML;
+            
+            const agendaItems = agendaContainer.querySelectorAll('.event-item');
+            agendaItems.forEach((item, index) => {
+                item.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        const date = sortedDates[Math.floor(index / 2)];
+                        const event = events[date][index % 2];
+                        editEvent(date, event.title, event.description);
+                    } else if (e.key === 'ArrowDown' && index < agendaItems.length - 1) {
+                        e.preventDefault();
+                        agendaItems[index + 1].focus();
+                    } else if (e.key === 'ArrowUp' && index > 0) {
+                        e.preventDefault();
+                        agendaItems[index - 1].focus();
+                    } else if (e.key === 'Delete') {
+                        const date = sortedDates[Math.floor(index / 2)];
+                        const event = events[date][index % 2];
+                        confirmDelete(date, event.title, event.description);
+                    }
+                });
+            });
+        }
+
+        function renderCalendar() {
+            const daysContainer = document.getElementById('days');
+            const monthYear = document.getElementById('month-year');
+            const currentMonth = currentDate.getMonth();
+            const currentYear = currentDate.getFullYear();
+            
+            const today = new Date();
+            const isCurrentMonth = currentMonth === today.getMonth() && currentYear === today.getFullYear();
+
+            monthYear.textContent = `${monthNames[currentMonth]} ${currentYear}`;
+
+            const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+            const lastDate = new Date(currentYear, currentMonth + 1, 0).getDate();
+
+            daysContainer.innerHTML = '';
+
+            for (let i = 0; i < firstDay; i++) {
+                daysContainer.innerHTML += `<div></div>`;
+            }
+
+            for (let i = 1; i <= lastDate; i++) {
+                const dateKey = `${currentYear}-${currentMonth+1}-${i}`;
+                const isCurrentDay = isCurrentMonth && i === today.getDate();
+                
+                let eventClass = '';
+                let eventTypes = [];
+                
+                if (events[dateKey] && events[dateKey].length > 0) {
+                    eventClass = 'has-event';
+                    events[dateKey].slice(0, 3).forEach(event => {
+                        eventTypes.push(`event-type-${event.category || 1}`);
+                    });
+                }
+                
+                let dayClass = '';
+                if (isCurrentDay) dayClass = 'current-day';
+                if (eventClass) dayClass += ` ${eventClass} ${eventTypes.join(' ')}`;
+                
+                const dayElement = document.createElement('div');
+                dayElement.className = dayClass.trim();
+                dayElement.innerHTML = `<span class="day-number">${i}</span>`;
+                
+                if (events[dateKey] && events[dateKey].length > 3) {
+                    dayElement.innerHTML += `<span class="event-counter">+${events[dateKey].length - 3}</span>`;
+                }
+                
+                dayElement.setAttribute('data-date', dateKey);
+                dayElement.setAttribute('tabindex', '0');
+                
+                dayElement.addEventListener('mouseenter', (e) => {
+                    if (eventClass && events[dateKey].length > 0) {
+                        showEventPreview(e, events[dateKey][0], dateKey);
+                    }
+                });
+                
+                dayElement.addEventListener('mouseleave', hideEventPreview);
+                
+                dayElement.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        selectDate(i);
+                    } else if (e.key === 'ArrowRight' && i < lastDate) {
+                        e.preventDefault();
+                        daysContainer.querySelector(`[data-date="${currentYear}-${currentMonth+1}-${i+1}"]`).focus();
+                    } else if (e.key === 'ArrowLeft' && i > 1) {
+                        e.preventDefault();
+                        daysContainer.querySelector(`[data-date="${currentYear}-${currentMonth+1}-${i-1}"]`).focus();
+                    } else if (e.key === 'ArrowDown' && i + 7 <= lastDate) {
+                        e.preventDefault();
+                        daysContainer.querySelector(`[data-date="${currentYear}-${currentMonth+1}-${i+7}"]`).focus();
+                    } else if (e.key === 'ArrowUp' && i - 7 >= 1) {
+                        e.preventDefault();
+                        daysContainer.querySelector(`[data-date="${currentYear}-${currentMonth+1}-${i-7}"]`).focus();
+                    }
+                });
+                
+                dayElement.addEventListener('click', () => selectDate(i));
+                daysContainer.appendChild(dayElement);
+            }
+        }
+
+        function selectDate(day) {
+            const currentMonth = currentDate.getMonth();
+            const currentYear = currentDate.getFullYear();
+            selectedDate = `${currentYear}-${currentMonth+1}-${day}`;
+            
+            const eventDisplay = document.getElementById('event-display');
+            const eventInput = document.getElementById('event-input');
+            
+            const dateEvents = [];
+            const selectedDateObj = new Date(currentYear, currentMonth, day);
+            
+            for (const key in events) {
+                const eventsForDate = events[key];
+                
+                eventsForDate.forEach(event => {
+                    const eventDate = new Date(key.split('-')[0], key.split('-')[1]-1, key.split('-')[2]);
+                    const eventEndDate = event.endDate ? 
+                        new Date(event.endDate.split('-')[0], event.endDate.split('-')[1]-1, event.endDate.split('-')[2]) : null;
+                    
+                    if (key === selectedDate || 
+                        (eventEndDate && selectedDateObj >= eventDate && selectedDateObj <= eventEndDate)) {
+                        dateEvents.push({
+                            key: key,
+                            ...event
+                        });
+                    }
+                });
+            }
+            
+            if (dateEvents.length > 0) {
+                let eventsHTML = '<h3 class="day-events-title">Eventos para este día:</h3>';
+                
+                dateEvents.forEach(event => {
+                    const eventDate = new Date(event.key.split('-')[0], event.key.split('-')[1]-1, event.key.split('-')[2]);
+                    const formattedDate = `${dayNames[eventDate.getDay()]}, ${eventDate.getDate()} de ${monthNames[eventDate.getMonth()]} de ${eventDate.getFullYear()}`;
+                    
+                    let endDateInfo = '';
+                    if (event.endDate) {
+                        const endDate = new Date(event.endDate.split('-')[0], event.endDate.split('-')[1]-1, event.endDate.split('-')[2]);
+                        if (endDate.getTime() !== eventDate.getTime()) {
+                            endDateInfo = ` al ${endDate.getDate()} de ${monthNames[endDate.getMonth()]}`;
+                        }
+                    }
+                    
+                    eventsHTML += `
+                        <div class="event-item type-${event.category || 1} slide-in" tabindex="0">
+                            <div class="event-title">${event.title}</div>
+                            <div class="event-date">${formattedDate}${endDateInfo}</div>
+                            ${event.description ? `<div class="event-description">${event.description}</div>` : ''}
+                            <div class="event-category category-${event.category || 1}">
+                                ${getCategoryName(event.category || 1)}
+                            </div>
+                            <div class="event-actions">
+                                <button class="edit-btn" onclick="editEvent('${event.key}', '${escapeHtml(event.title)}', '${escapeHtml(event.description || '')}')">Editar</button>
+                                <button class="delete-btn" onclick="confirmDelete('${event.key}', '${escapeHtml(event.title)}', '${escapeHtml(event.description || '')}')">Eliminar</button>
+                            </div>
+                        </div>
+                    `;
+                });
+                
+                const btnType = getCurrentButtonType();
+                eventsHTML += `
+                    <div class="event-actions" style="margin-top: 20px;">
+                        <button class="add-another-btn type-${btnType}" onclick="showEventForm()">Agregar otro evento</button>
+                    </div>
+                `;
+                
+                eventDisplay.innerHTML = eventsHTML;
+                eventInput.style.display = 'none';
+                eventDisplay.style.display = 'block';
+                
+                if (btnType === 3) {
+                    document.querySelector('.add-another-btn').style.color = '#333';
+                } else {
+                    document.querySelector('.add-another-btn').style.color = 'white';
+                }
+                
+                const eventItems = eventDisplay.querySelectorAll('.event-item');
+                eventItems.forEach((item, index) => {
+                    if (index < dateEvents.length) {
+                        item.addEventListener('keydown', (e) => {
+                            if (e.key === 'Enter') {
+                                editEvent(dateEvents[index].key, dateEvents[index].title, dateEvents[index].description);
+                            } else if (e.key === 'ArrowDown' && index < eventItems.length - 1) {
+                                e.preventDefault();
+                                eventItems[index + 1].focus();
+                            } else if (e.key === 'ArrowUp' && index > 0) {
+                                e.preventDefault();
+                                eventItems[index - 1].focus();
+                            } else if (e.key === 'Delete') {
+                                confirmDelete(dateEvents[index].key, dateEvents[index].title, dateEvents[index].description);
+                            }
+                        });
+                    }
+                });
+            } else {
+                eventDisplay.innerHTML = '<p>No hay eventos programados para este día.</p>';
+                eventInput.style.display = 'block';
+                eventDisplay.style.display = 'none';
+                resetEventForm();
+                document.getElementById('event-title').focus();
+            }
+        }
+
+        function escapeHtml(unsafe) {
+            if (!unsafe) return '';
+            return unsafe
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function getCategoryName(categoryId) {
+            const categories = {
+                1: 'Trabajo',
+                2: 'Personal',
+                3: 'Familia',
+                4: 'Urgente',
+                5: 'Otro'
+            };
+            return categories[categoryId] || 'General';
+        }
+
+        function toggleMultiDay() {
+            const multiDayCheckbox = document.getElementById('multi-day');
+            const endDateContainer = document.getElementById('end-date-container');
+            
+            if (multiDayCheckbox.checked) {
+                endDateContainer.style.display = 'block';
+                
+                if (selectedDate) {
+                    const [year, month, day] = selectedDate.split('-');
+                    document.getElementById('event-end-date').value = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+                }
+            } else {
+                endDateContainer.style.display = 'none';
+            }
+        }
+
+        function resetEventForm() {
+            document.getElementById('event-title').value = '';
+            document.getElementById('event-description').value = '';
+            document.getElementById('event-category').value = '1';
+            document.getElementById('multi-day').checked = false;
+            document.getElementById('end-date-container').style.display = 'none';
+            editingEvent = false;
+            originalEventKey = null;
+            originalEventData = null;
+        }
+
+        function showEventForm() {
+            document.getElementById('event-input').style.display = 'block';
+            document.getElementById('event-display').style.display = 'none';
+            resetEventForm();
+            document.getElementById('event-title').focus();
+        }
+
+        function editEvent(eventKey, eventTitle, eventDescription) {
+            if (!events[eventKey]) return;
+            
+            const eventIndex = events[eventKey].findIndex(
+                e => e.title === eventTitle && e.description === eventDescription
+            );
+            
+            if (eventIndex === -1) return;
+            
+            const event = events[eventKey][eventIndex];
+            
+            editingEvent = true;
+            originalEventKey = eventKey;
+            originalEventData = {
+                title: event.title,
+                description: event.description
+            };
+            
+            document.getElementById('event-title').value = event.title;
+            document.getElementById('event-description').value = event.description || '';
+            document.getElementById('event-category').value = event.category || '1';
+            
+            if (event.endDate) {
+                document.getElementById('multi-day').checked = true;
+                document.getElementById('end-date-container').style.display = 'block';
+                document.getElementById('event-end-date').value = event.endDate;
+            } else {
+                document.getElementById('multi-day').checked = false;
+                document.getElementById('end-date-container').style.display = 'none';
+            }
+            
+            document.getElementById('event-input').style.display = 'block';
+            document.getElementById('event-display').innerHTML = '<p>Editando evento...</p>';
+            document.getElementById('event-display').style.display = 'none';
+            document.getElementById('event-title').focus();
+        }
+
+        function showNotification(message, type = 'info') {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.className = 'notification';
+            
+            if (type === 'error') {
+                notification.classList.add('error');
+            } else if (type === 'success') {
+                notification.style.backgroundColor = 'var(--success-color)';
+            } else if (type === 'info') {
+                notification.style.backgroundColor = 'var(--primary-color)';
+            } else {
+                notification.style.backgroundColor = 'var(--secondary-color)';
+            }
+            
+            notification.style.display = 'block';
+            setTimeout(() => {
+                notification.style.display = 'none';
+            }, 5000);
+        }
+
+        function saveEvent() {
+            const title = document.getElementById('event-title').value.trim();
+            const description = document.getElementById('event-description').value.trim();
+            const category = document.getElementById('event-category').value;
+            const isMultiDay = document.getElementById('multi-day').checked;
+            const endDate = isMultiDay ? document.getElementById('event-end-date').value : null;
+            
+            if (!title) {
+                alert('Por favor ingresa un título para el evento');
+                document.getElementById('event-title').focus();
+                return;
+            }
+            
+            if (isMultiDay && endDate) {
+                const startDateObj = new Date(selectedDate.split('-')[0], selectedDate.split('-')[1]-1, selectedDate.split('-')[2]);
+                const endDateObj = new Date(endDate.split('-')[0], endDate.split('-')[1]-1, endDate.split('-')[2]);
+                
+                if (endDateObj < startDateObj) {
+                    alert('La fecha de finalización no puede ser anterior a la fecha de inicio');
+                    return;
+                }
+            }
+            
+            const eventData = {
+                title: title,
+                description: description || null,
+                category: parseInt(category),
+                endDate: endDate
+            };
+            
+            if (editingEvent && originalEventKey && originalEventData) {
+                const eventIndex = events[originalEventKey].findIndex(
+                    e => e.title === originalEventData.title && e.description === originalEventData.description
+                );
+                
+                if (eventIndex !== -1) {
+                    if (originalEventKey !== selectedDate) {
+                        events[originalEventKey].splice(eventIndex, 1);
+                        if (events[originalEventKey].length === 0) {
+                            delete events[originalEventKey];
+                        }
+                        
+                        if (!events[selectedDate]) {
+                            events[selectedDate] = [];
+                        }
+                        events[selectedDate].push(eventData);
+                    } else {
+                        events[originalEventKey][eventIndex] = eventData;
+                    }
+                }
+            } else {
+                if (!events[selectedDate]) {
+                    events[selectedDate] = [];
+                }
+                events[selectedDate].push(eventData);
+            }
+            
+            saveEvents();
+            
+            renderCalendar();
+            if (currentView === 'week') {
+                renderWeekView();
+            }
+            selectDate(selectedDate.split('-')[2]);
+            resetEventForm();
+        }
+
+        function cancelEvent() {
+            resetEventForm();
+            selectDate(selectedDate.split('-')[2]);
+        }
+
+        function prevMonth() {
+            currentDate.setMonth(currentDate.getMonth() - 1);
+            renderCalendar();
+            document.getElementById('event-display').innerHTML = '';
+            document.getElementById('event-display').style.display = 'none';
+            document.getElementById('event-input').style.display = 'none';
+            resetEventForm();
+        }
+
+        function nextMonth() {
+            currentDate.setMonth(currentDate.getMonth() + 1);
+            renderCalendar();
+            document.getElementById('event-display').innerHTML = '';
+            document.getElementById('event-display').style.display = 'none';
+            document.getElementById('event-input').style.display = 'none';
+            resetEventForm();
+        }
+
+        function searchEvents() {
+            const searchTerm = document.getElementById('search-box').value.toLowerCase();
+            if (!searchTerm) {
+                if (selectedDate) {
+                    selectDate(selectedDate.split('-')[2]);
+                }
+                return;
+            }
+            
+            const foundEvents = [];
+            
+            for (const key in events) {
+                const eventsForDate = events[key];
+                
+                eventsForDate.forEach(event => {
+                    if (event.title.toLowerCase().includes(searchTerm) || 
+                        (event.description && event.description.toLowerCase().includes(searchTerm))) {
+                        
+                        const eventDate = new Date(key.split('-')[0], key.split('-')[1]-1, key.split('-')[2]);
+                        const formattedDate = `${dayNames[eventDate.getDay()]}, ${eventDate.getDate()} de ${monthNames[eventDate.getMonth()]} de ${eventDate.getFullYear()}`;
+                        
+                        foundEvents.push({
+                            key: key,
+                            date: formattedDate,
+                            ...event
+                        });
+                    }
+                });
+            }
+            
+            const eventDisplay = document.getElementById('event-display');
+            
+            if (foundEvents.length > 0) {
+                let eventsHTML = `<h3>Resultados de búsqueda para "${searchTerm}":</h3>`;
+                
+                foundEvents.forEach(event => {
+                    eventsHTML += `
+                        <div class="event-item type-${event.category || 1} slide-in" tabindex="0">
+                            <div class="event-title">${event.title}</div>
+                            <div class="event-date">${event.date}</div>
+                            ${event.description ? `<div class="event-description">${event.description}</div>` : ''}
+                            <div class="event-category category-${event.category || 1}">
+                                ${getCategoryName(event.category || 1)}
+                            </div>
+                            <div class="event-actions">
+                                <button class="edit-btn" onclick="editEvent('${event.key}', '${escapeHtml(event.title)}', '${escapeHtml(event.description || '')}')">Editar</button>
+                                <button class="delete-btn" onclick="confirmDelete('${event.key}', '${escapeHtml(event.title)}', '${escapeHtml(event.description || '')}')">Eliminar</button>
+                            </div>
+                        </div>
+                    `;
+                });
+                
+                eventDisplay.innerHTML = eventsHTML;
+            } else {
+                eventDisplay.innerHTML = `<p>No se encontraron eventos que coincidan con "${searchTerm}".</p>`;
+            }
+            
+            document.getElementById('event-input').style.display = 'none';
+            document.getElementById('event-display').style.display = 'block';
+        }
+
+        function formatDate(date) {
+            const d = new Date(date);
+            let month = '' + (d.getMonth() + 1);
+            let day = '' + d.getDate();
+            const year = d.getFullYear();
+
+            if (month.length < 2) 
+                month = '0' + month;
+            if (day.length < 2) 
+                day = '0' + day;
+
+            return [year, month, day].join('-');
+        }
+
+        function loadThemePreferences() {
+            const savedColor = localStorage.getItem('themeColor');
+            const savedDarkMode = localStorage.getItem('darkMode');
+            
+            if (savedColor) {
+                changeThemeColor(savedColor, false);
+                
+                document.querySelectorAll('.theme-color').forEach(color => {
+                    color.classList.remove('selected');
+                    if (color.style.backgroundColor === savedColor || 
+                        (savedColor === '#4285F4' && color.style.backgroundColor === 'rgb(66, 133, 244)')) {
+                        color.classList.add('selected');
+                    }
+                });
+            }
+            
+            if (savedDarkMode === 'true') {
+                toggleDarkMode(false);
+            }
+        }
+
+        function loadSizePreference() {
+            const savedSize = localStorage.getItem('calendarSize');
+            if (savedSize) {
+                currentSize = parseInt(savedSize);
+                updateCalendarSize(currentSize, false);
+                document.getElementById('calendar-size').value = currentSize;
+            }
+        }
+
+        function updateCalendarSize(size, save = true) {
+            currentSize = parseInt(size);
+            const calendar = document.querySelector('.calendar-container');
+            const scaleValue = currentSize/100;
+            
+            calendar.style.transform = `scale(${scaleValue})`;
+            
+            const originalHeight = 600;
+            const scaledHeight = originalHeight * scaleValue;
+            const marginAdjustment = (originalHeight - scaledHeight) / 2;
+            
+            calendar.style.marginTop = `${Math.max(0, marginAdjustment)}px`;
+            calendar.style.marginBottom = `${Math.max(0, marginAdjustment)}px`;
+            
+            if (save) {
+                localStorage.setItem('calendarSize', currentSize);
+            }
+        }
+
+        function adjustSize(change) {
+            const newSize = Math.min(150, Math.max(40, currentSize + change));
+            document.getElementById('calendar-size').value = newSize;
+            updateCalendarSize(newSize);
+        }
+
+        function changeThemeColor(color, save = true) {
+            document.documentElement.style.setProperty('--primary-color', color);
+            
+            if (save) {
+                localStorage.setItem('themeColor', color);
+            }
+            
+            document.querySelectorAll('.theme-color').forEach(el => {
+                el.classList.remove('selected');
+                if (el.style.backgroundColor === color) {
+                    el.classList.add('selected');
+                }
+            });
+            
+            updateAllButtons();
+        }
+
+        function toggleDarkMode(save = true) {
+            darkMode = !darkMode;
+            const body = document.body;
+            const calendarContainer = document.querySelector('.calendar-container');
+            const darkModeToggle = document.querySelector('.dark-mode-toggle');
+            
+            if (darkMode) {
+                calendarContainer.classList.add('dark-mode');
+                body.style.backgroundColor = '#202124';
+                darkModeToggle.textContent = '☀️';
+                darkModeToggle.title = 'Modo diurno';
+                darkModeToggle.style.transform = 'rotate(180deg)';
+            } else {
+                calendarContainer.classList.remove('dark-mode');
+                body.style.backgroundColor = '#f5f7fa';
+                darkModeToggle.textContent = '🌙';
+                darkModeToggle.title = 'Modo nocturno';
+                darkModeToggle.style.transform = 'rotate(0)';
+            }
+            
+            if (currentView === 'calendar') {
+                renderCalendar();
+                if (selectedDate) {
+                    selectDate(selectedDate.split('-')[2]);
+                }
+            } else if (currentView === 'week') {
+                renderWeekView();
+            } else if (currentView === 'agenda') {
+                renderAgenda();
+            } else if (currentView === 'failures') {
+                renderFailures();
+            }
+            
+            if (save) {
+                localStorage.setItem('darkMode', darkMode);
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Tab') {
+                keyboardNavigation = true;
+                document.body.classList.add('keyboard-nav');
+            }
+        });
+
+        document.addEventListener('mousedown', () => {
+            keyboardNavigation = false;
+            document.body.classList.remove('keyboard-nav');
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadEvents();
+            loadWeeklyNotes();
+            loadFailuresFromLocalStorage();
+            loadThemePreferences();
+            loadSizePreference();
+            renderCalendar();
+            
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('event-end-date').min = today;
+            
+            const daysContainer = document.getElementById('days');
+            
+            daysContainer.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                const dayElement = e.target.closest('[data-date]');
+                if (dayElement) {
+                    dayElement.classList.add('drop-target');
+                }
+            });
+            
+            daysContainer.addEventListener('dragleave', (e) => {
+                const dayElement = e.target.closest('[data-date]');
+                if (dayElement) {
+                    dayElement.classList.remove('drop-target');
+                    }
+            });
+            
+            daysContainer.addEventListener('drop', (e) => {
+                e.preventDefault();
+                const dayElement = e.target.closest('[data-date]');
+                if (dayElement) {
+                    dayElement.classList.remove('drop-target');
+                    
+                    if (dragEvent && dragStartDate) {
+                        const newDate = dayElement.getAttribute('data-date');
+                        moveEvent(dragStartDate, newDate, dragEvent.title, dragEvent.description);
+                    }
+                }
+            });
+            
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    if (document.getElementById('event-input').style.display === 'block') {
+                        cancelEvent();
+                    }
+                }
+            });
+            
+            // Configurar el evento para cerrar el modal
+            document.querySelector('.close').onclick = function() {
+                document.getElementById('image-modal').style.display = 'none';
+            };
+            
+            // Cerrar modal al hacer clic fuera de la imagen
+            window.onclick = function(event) {
+                if (event.target == document.getElementById('image-modal')) {
+                    document.getElementById('image-modal').style.display = 'none';
+                }
+            };
+        });
+    </script>
+</body>
+</html>
